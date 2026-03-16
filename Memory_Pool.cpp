@@ -1,28 +1,25 @@
 #include "Memory_Pool.h"
 
-Pool::Pool(size_t size) {
-    free_list = nullptr;
-
-    //分配一大块内存
-    char* block = (char*)malloc(size);
-    //一小块内存的大小
-    size_t node_size = sizeof(Node);
-    //小块内存的数量
-    size_t count = size / node_size;
-    //将小块内存连成链表
-    for (size_t i = 0; i < count; i++) {
-        Node* node = (Node*)(block + i * sizeof(Node));
-        node->next = free_list;
-        free_list = node;
-    }
+Pool::Pool(size_t chunkSize, size_t blockSize) 
+    : chunk_size(chunkSize < sizeof(Node) ? sizeof(Node) : chunkSize),
+    block_size(blockSize),
+    free_list(nullptr)
+{
+    allocate_block();
 }
 
 Pool::~Pool() {
-
+    for (auto block : blocks) {
+        std::free(block);
+    }
 }
 
 void* Pool::allocate() {
-    if (!free_list) return nullptr;
+    std::unique_lock<std::mutex> lock(mtx);
+
+    if (!free_list) {
+        allocate_block();
+    }
 
     Node* node = free_list;
     free_list = free_list->next;
@@ -31,8 +28,30 @@ void* Pool::allocate() {
 }
 
 void Pool::deallocate(void* ptr) {
+    if (!ptr) return;
+
+    std::unique_lock<std::mutex> lock(mtx);
+
     Node* node = (Node*)ptr;
     node->next = free_list;
     free_list = node;
+}
 
+void Pool::allocate_block()
+{
+    //分配一大块内存
+    char* block = (char*)malloc(block_size);
+
+    if (!block) throw std::bad_alloc();
+    
+    blocks.push_back(block);
+
+    //小块内存的数量
+    size_t count = block_size / chunk_size;
+    //将小块内存连成链表
+    for (size_t i = 0; i < count; i++) {
+        Node* node = (Node*)(block + i * chunk_size);
+        node->next = free_list;
+        free_list = node;
+    }
 }
