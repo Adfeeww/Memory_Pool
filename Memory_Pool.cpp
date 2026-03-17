@@ -1,4 +1,4 @@
-#include "Memory_Pool.h"
+ï»¿#include "Memory_Pool.h"
 
 Pool::Pool(size_t chunkSize, size_t blockSize) 
     : chunk_size(chunkSize < sizeof(Node) ? sizeof(Node) : chunkSize),
@@ -14,6 +14,7 @@ Pool::~Pool() {
     }
 }
 
+//ä»å†…å­˜æ± åˆ†é…å†…å­˜
 void* Pool::allocate() {
     std::unique_lock<std::mutex> lock(mtx);
 
@@ -27,6 +28,7 @@ void* Pool::allocate() {
     return node;
 }
 
+//å°†å†…å­˜å½’åå†…å­˜æ± 
 void Pool::deallocate(void* ptr) {
     if (!ptr) return;
 
@@ -37,18 +39,19 @@ void Pool::deallocate(void* ptr) {
     free_list = node;
 }
 
+//åˆ†é…å¤§å—å†…å­˜æ± 
 void Pool::allocate_block()
 {
-    //·ÖÅäÒ»´ó¿éÄÚ´æ
+    //åˆ†é…ä¸€å¤§å—å†…å­˜
     char* block = (char*)malloc(block_size);
 
     if (!block) throw std::bad_alloc();
     
     blocks.push_back(block);
 
-    //Ğ¡¿éÄÚ´æµÄÊıÁ¿
+    //å°å—å†…å­˜çš„æ•°é‡
     size_t count = block_size / chunk_size;
-    //½«Ğ¡¿éÄÚ´æÁ¬³ÉÁ´±í
+    //å°†å°å—å†…å­˜è¿æˆé“¾è¡¨
     for (size_t i = 0; i < count; i++) {
         Node* node = (Node*)(block + i * chunk_size);
         node->next = free_list;
